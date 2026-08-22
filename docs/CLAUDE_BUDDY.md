@@ -18,7 +18,7 @@ Claude Desktop（macOS / Windows）の **Hardware Buddy** BLE API を喋るモ�
 | Heartbeat snapshot（total/running/waiting/msg/entries/tokens/prompt） | ✅ |
 | Permission decision（`once` / `deny`） | ✅ A / 左ピル = 承認、B / 右ピル = 拒否 |
 | `status` ack（name/owner/sec/bat/sys/stats） | ✅ 電池は M5Unified の値。`mA` は REFERENCE の「負 = 充電中」に合わせて符号反転 |
-| `name` / `owner` | ✅ NVS 永続化 |
+| `name` / `owner` | ✅ NVS 永続化。`owner` は画面に出さない（ユーザー要望） |
 | `unpair` | ✅ bond 消去 |
 | `time` 同期 | ✅ 画面下部に HH:MM |
 | Turn event (`evt: turn`) | 受信して無視 |

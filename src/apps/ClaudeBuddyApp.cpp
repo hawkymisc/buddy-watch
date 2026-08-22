@@ -179,13 +179,9 @@ void drawHeader() {
   canvas.drawString("CLAUDE BUDDY", kCx, 56);
   canvas.setFont(&fonts::FreeSansBold12pt7b);
   canvas.setTextColor(kText, kBackground);
-  char title[64];
-  if (snap.owner[0]) {
-    snprintf(title, sizeof(title), "%s  for %s", snap.name, snap.owner);
-  } else {
-    snprintf(title, sizeof(title), "%s", snap.name);
-  }
-  canvas.drawString(title, kCx, 84);
+  // The owner name is accepted and acked per REFERENCE.md but deliberately not
+  // shown (user preference).
+  canvas.drawString(snap.name, kCx, 84);
 }
 
 void drawFooter(bool connected, uint32_t now) {
