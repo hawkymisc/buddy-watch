@@ -8,7 +8,7 @@ as an implementation reference and targets an undocumented interface.
 
 | Field | Value |
 | --- | --- |
-| Device name | `Codex Micro` |
+| Device name | `Codex Micro Watch` (upstream: `Codex Micro`) |
 | Manufacturer | `Work Louder` |
 | VID / PID | `0x303A` / `0x8360` |
 | PnP source | `0x02` |

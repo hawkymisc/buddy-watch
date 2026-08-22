@@ -326,7 +326,7 @@ private final class BLEQuotaWriter: NSObject, CBCentralManagerDelegate, CBPeriph
         }
         if expectedIdentifier == nil {
             let name = peripheral.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
-            guard name == "Codex Micro" else { return }
+            guard name == "Codex Micro Watch" else { return }
         }
         guard !rejectedIdentifiers.contains(peripheral.identifier) else { return }
         if verbose {

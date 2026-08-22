@@ -11,6 +11,7 @@ M5Stack StopWatch Dev Kit C152 用の**起動メニュー付き**ファームウ
 
 - 起動メニュー: ピルをタップ、または **物理 A キー = Codex Micro / B キー = Claude Buddy**。
 - モード内で **A+B を 2.5 秒同時長押し** → 再起動してメニューに戻る。
+- BLE 名は **Codex Micro Watch**（本物の Codex Micro と見分けるため upstream の `Codex Micro` から変更。ホスト識別は VID/PID なので名前は自由）。
 - 最後に選んだモードは NVS に記録され、メニューでアクセント枠が付く（自動起動はしない）。
 
 ## ビルドと書き込み（このリポジトリの手順）

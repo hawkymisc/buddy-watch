@@ -24,7 +24,7 @@
 
 namespace {
 
-constexpr char kDeviceName[] = "Codex Micro";
+constexpr char kDeviceName[] = "Codex Micro Watch";
 constexpr char kManufacturer[] = "Work Louder";
 constexpr char kFirmwareVersion[] = "0.1.0-stopwatch-port";
 constexpr char kQuotaServiceUuid[] = "7f0d4e66-2ac2-4a71-bfbe-4ef61a0e5c01";
