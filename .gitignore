@@ -45,3 +45,4 @@ ui-mock/
 # Local toolchain venv and the upstream reference checkout.
 .venv/
 upstream-digitsisyph/
+upstream-claude-buddy/

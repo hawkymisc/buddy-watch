@@ -23,7 +23,7 @@ struct Entry {
 constexpr int kEntryCount = 2;
 constexpr Entry kEntries[kEntryCount] = {
     {Mode::CodexMicro, "Codex Micro", "BLE controller for ChatGPT", true},
-    {Mode::ClaudeBuddy, "Claude Buddy", "coming soon", false},
+    {Mode::ClaudeBuddy, "Claude Buddy", "Claude Desktop hardware buddy", true},
 };
 
 // 466 x 466 round panel: pills are centred horizontally, stacked vertically.

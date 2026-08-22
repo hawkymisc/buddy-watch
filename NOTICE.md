@@ -19,6 +19,15 @@ is distributed under the SIL Open Font License 1.1. The source font, full
 license text, and generated embedded font data are under `assets/fonts/` and
 `include/SpaceMonoVlw.h`.
 
+## Claude Buddy mode
+
+`src/apps/claude_buddy/BuddyBle.cpp` and `include/apps/BuddyBle.h` are adapted
+from `ble_bridge.cpp` in [anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy)
+(MIT License, Copyright (c) 2026 Anthropic). The rest of the Claude Buddy mode
+is original to this repository. Claude and Anthropic are trademarks of
+Anthropic, PBC; the Hardware Buddy BLE API is a developer-mode feature and not
+an officially supported product.
+
 ## Independent project and trademarks
 
 This is an independent, unofficial compatibility project. It is not affiliated

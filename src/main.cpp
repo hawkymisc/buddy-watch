@@ -8,8 +8,10 @@
 #include <Arduino.h>
 #include <M5Unified.h>
 #include <Preferences.h>
+#include <Wire.h>
 
 #include "ModeLauncher.h"
+#include "apps/ClaudeBuddyApp.h"
 #include "apps/CodexMicroApp.h"
 
 namespace {
@@ -32,6 +34,19 @@ constexpr uint16_t kText = 0xEF7E;
 constexpr uint16_t kMuted = 0x7C53;
 constexpr uint16_t kAccent = 0x16B6;
 
+// C152 power tree (official mapping): M5PM1 @0x6E owns the 3.3 V LDO/DCDC,
+// M5IOE1 @0x4F owns the shared L3B rail (P8: AMOLED/touch/audio/motor), the
+// touch reset (P4) and the panel reset (P5). Both chips keep their state
+// across an ESP32 reset, so a rail left off by a previous mode's desk sleep
+// would make M5GFX's StopWatch probe fail (no CST820 ACK) on the next boot.
+constexpr int kStopWatchSda = 47;
+constexpr int kStopWatchScl = 48;
+constexpr uint8_t kPm1Addr = 0x6E;
+constexpr uint8_t kIoe1Addr = 0x4F;
+constexpr uint8_t kIoeMaskRailAndResets = 0b10011101;  // P1 MUX, P3 AUDIO_EN, P4 TP_RST, P5 OLED_RST, P8 L3B_EN
+constexpr uint8_t kIoeOutHigh = 0b10011001;            // P1, P4, P5, P8 high
+constexpr uint8_t kIoeMaskResets = 0b00011000;         // P4, P5
+
 M5Canvas canvas(&M5.Display);
 Preferences prefs;
 Mode activeMode = Mode::None;
@@ -40,6 +55,49 @@ int pressedEntry = -1;
 bool touchTracking = false;
 uint32_t bothButtonsSinceMs = 0;
 bool bothButtonsHeld = false;
+
+bool i2cWrite8(uint8_t addr, uint8_t reg, uint8_t value) {
+  Wire.beginTransmission(addr);
+  Wire.write(reg);
+  Wire.write(value);
+  return Wire.endTransmission() == 0;
+}
+
+int i2cRead8(uint8_t addr, uint8_t reg) {
+  Wire.beginTransmission(addr);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return -1;
+  if (Wire.requestFrom(addr, static_cast<uint8_t>(1)) != 1) return -1;
+  return Wire.read();
+}
+
+// Mirrors the register sequence M5GFX applies once its StopWatch probe has
+// succeeded, but runs it *before* the probe so the probe can succeed.
+void prepareStopWatchRails() {
+  Wire.begin(kStopWatchSda, kStopWatchScl, 100000);
+  const int pm1Cfg = i2cRead8(kPm1Addr, 0x06);
+  const int ioeOut = i2cRead8(kIoe1Addr, 0x05);
+  Serial.printf("LAUNCHER rails pm1_pwr_cfg=0x%02X ioe1_out_l=0x%02X l3b=%d\n", pm1Cfg,
+                ioeOut, ioeOut < 0 ? -1 : ((ioeOut >> 7) & 1));
+  bool ok = pm1Cfg >= 0 && ioeOut >= 0;
+  ok &= i2cWrite8(kPm1Addr, 0x09, 0x00);  // PM1: no I2C idle sleep
+  ok &= i2cWrite8(kPm1Addr, 0x0A, 0x00);  // PM1: watchdog off
+  ok &= i2cWrite8(kPm1Addr, 0x06, static_cast<uint8_t>((pm1Cfg < 0 ? 0 : pm1Cfg) | 0x17));
+  ok &= i2cWrite8(kIoe1Addr, 0x23, 0x00);  // IOE1: no I2C sleep
+  const int drv = i2cRead8(kIoe1Addr, 0x13);
+  const int mode = i2cRead8(kIoe1Addr, 0x03);
+  ok &= i2cWrite8(kIoe1Addr, 0x13, static_cast<uint8_t>((drv < 0 ? 0 : drv) & ~kIoeMaskRailAndResets));
+  ok &= i2cWrite8(kIoe1Addr, 0x03, static_cast<uint8_t>((mode < 0 ? 0 : mode) | kIoeMaskRailAndResets));
+  const uint8_t base = static_cast<uint8_t>((ioeOut < 0 ? 0 : ioeOut) | kIoeOutHigh);
+  ok &= i2cWrite8(kIoe1Addr, 0x05, base);
+  delay(10);
+  ok &= i2cWrite8(kIoe1Addr, 0x05, static_cast<uint8_t>(base & ~kIoeMaskResets));  // reset TP + OLED
+  delay(8);
+  ok &= i2cWrite8(kIoe1Addr, 0x05, base);
+  delay(30);  // CST820 boot time before M5GFX probes it
+  Wire.end();
+  Serial.printf("LAUNCHER rails prepared ok=%d\n", ok ? 1 : 0);
+}
 
 void pulseHaptic(uint32_t durationMs) {
   M5.Power.setVibration(kSelectHapticIntensity);
@@ -106,6 +164,8 @@ void launch(Mode mode) {
       codex_micro_app::setup();
       break;
     case Mode::ClaudeBuddy:
+      claude_buddy_app::setup();
+      break;
     case Mode::None:
       // Unreachable: selectable() gates the menu. Fall back to the menu.
       activeMode = Mode::None;
@@ -170,6 +230,7 @@ void updateReturnToMenu() {
   if (now - bothButtonsSinceMs < kReturnToMenuHoldMs) return;
   Serial.println("LAUNCHER return_to_menu=restart");
   if (activeMode == Mode::CodexMicro) codex_micro_app::releaseControls();
+  if (activeMode == Mode::ClaudeBuddy) claude_buddy_app::releaseControls();
   Serial.flush();
   pulseHaptic(kRejectHapticMs);
   esp_restart();
@@ -190,11 +251,15 @@ void setup() {
   config.internal_spk = false;
   config.internal_mic = true;
 #endif
+  prepareStopWatchRails();
+  Serial.println("LAUNCHER step=m5_begin");
   M5.begin(config);
+  Serial.println("LAUNCHER step=m5_begun");
   M5.Display.setRotation(0);
   M5.Display.setBrightness(kMenuBrightness);
   M5.Display.setTextWrap(false);
 
+  Serial.println("LAUNCHER step=prefs");
   if (!prefs.begin(kPrefsNamespace, false)) {
     Serial.println("LAUNCHER prefs open failed; last mode not persisted");
   }
@@ -203,6 +268,7 @@ void setup() {
     lastMode = Mode::None;
   }
 
+  Serial.println("LAUNCHER step=canvas");
   canvas.setColorDepth(16);
   canvas.setPsram(true);
   if (canvas.createSprite(M5.Display.width(), M5.Display.height()) == nullptr) {
@@ -214,9 +280,16 @@ void setup() {
     Serial.println("LAUNCHER canvas allocation failed");
     while (true) delay(1000);
   }
+  Serial.println("LAUNCHER step=draw");
   drawMenu();
   Serial.printf("LAUNCHER_READY last_mode=%s\n",
                 mode_launcher::modeName(lastMode));
+#if defined(LAUNCHER_AUTOSTART)
+  // Development aid: -DLAUNCHER_AUTOSTART=1 (Codex) / 2 (Claude) skips the
+  // menu so a mode can be exercised over serial without touching the device.
+  Serial.println("LAUNCHER autostart (build flag)");
+  launch(static_cast<Mode>(LAUNCHER_AUTOSTART));
+#endif
 }
 
 void loop() {
@@ -226,6 +299,9 @@ void loop() {
       updateReturnToMenu();
       break;
     case Mode::ClaudeBuddy:
+      claude_buddy_app::loop();
+      updateReturnToMenu();
+      break;
     case Mode::None:
       menuLoop();
       break;

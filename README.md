@@ -5,13 +5,14 @@ M5Stack StopWatch Dev Kit C152 用の**起動メニュー付き**ファームウ
 | モード | 状態 | 元プロジェクト |
 | --- | --- | --- |
 | **Codex Micro** | 動作 | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) `e4f5103` (MIT) |
-| **Claude Buddy** | 未実装（メニュー上は予約枠） | — |
+| **Claude Buddy** | 動作 | プロトコル: [anthropics/claude-desktop-buddy REFERENCE.md](https://github.com/anthropics/claude-desktop-buddy/blob/main/REFERENCE.md)。BLE ブリッジは同リポジトリの `ble_bridge.cpp` (MIT) を流用、UI は本リポジトリ独自 |
 
 ## 操作
 
 - 起動メニュー: ピルをタップ、または **物理 A キー = Codex Micro / B キー = Claude Buddy**。
 - モード内で **A+B を 2.5 秒同時長押し** → 再起動してメニューに戻る。
 - BLE 名は **Codex Micro Watch**（本物の Codex Micro と見分けるため upstream の `Codex Micro` から変更。ホスト識別は VID/PID なので名前は自由）。
+- Claude Buddy モード: BLE 名 **Claude Watch XXXX**。Claude Desktop の **Help → Troubleshooting → Enable Developer Mode → Developer → Open Hardware Buddy… → Connect** でペアリング（時計に出る 6 桁パスキーを入力）。許可プロンプトが来たら **A / 左ピル = 承認、B / 右ピル = 拒否**。顔をタップで直近トランスクリプト表示。詳細は [docs/CLAUDE_BUDDY.md](docs/CLAUDE_BUDDY.md)。
 - 最後に選んだモードは NVS に記録され、メニューでアクセント枠が付く（自動起動はしない）。
 
 ## ビルドと書き込み（このリポジトリの手順）
@@ -23,7 +24,7 @@ python3 -m venv .venv && .venv/bin/pip install platformio==6.1.19
 python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAUNCHER_READY
 ```
 
-メニューで Codex Micro を選ぶと upstream と同じ `CODEX_MICRO_STOPWATCH_READY` が出る。
+メニューで Codex Micro を選ぶと upstream と同じ `CODEX_MICRO_STOPWATCH_READY`、Claude Buddy を選ぶと `CLAUDE_BUDDY_STOPWATCH_READY` が出る。
 その先のペアリング・ChatGPT Desktop 設定・quota companion は以下 upstream README のとおり。
 設計メモは [docs/LAUNCHER.md](docs/LAUNCHER.md)。upstream の `usb-mic` 実験ビルドは本リポジトリには含めていない。
 
@@ -31,6 +32,7 @@ python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAU
 
 ```sh
 c++ -std=c++17 -Iinclude simulator/mode_launcher_test.cpp -o /tmp/mlt && /tmp/mlt
+c++ -std=c++17 -Iinclude -I.pio/libdeps/m5stack-stopwatch/ArduinoJson/src simulator/buddy_state_test.cpp -o /tmp/bst && /tmp/bst
 ```
 
 ---

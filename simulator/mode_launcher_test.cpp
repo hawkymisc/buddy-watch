@@ -37,11 +37,11 @@ int main() {
   EXPECT(entryAtPoint(kPillLeft - 1, pillTop(0) + 1) == -1);
   EXPECT(entryAtPoint(kPillLeft + kPillWidth, pillTop(0) + 1) == -1);
 
-  // Only Codex Micro is launchable today; Claude Buddy is reserved.
+  // Both modes are launchable.
   EXPECT(kEntries[0].mode == Mode::CodexMicro);
   EXPECT(kEntries[1].mode == Mode::ClaudeBuddy);
   EXPECT(selectable(0));
-  EXPECT(!selectable(1));
+  EXPECT(selectable(1));
   EXPECT(!selectable(-1));
   EXPECT(!selectable(kEntryCount));
 
