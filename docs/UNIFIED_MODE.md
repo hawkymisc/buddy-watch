@@ -52,19 +52,43 @@ A3 または A4 が失敗した場合は「同居」が成立しない → 案 2
 - Claude Desktop が同じアドレスの HID ボンドを持つデバイスに CoreBluetooth から接続できるか（別プロセスでの共有接続）。
 - Bluedroid の同時接続数（デフォルト 4）で、HID + CoreBluetooth + quota companion の 3 本目が通るか。
 
-## Phase B（Phase A が通ったら）
+## Phase B（実装済み 2026-08-23）— 2 ビュー切替
 
-- Codex ダッシュボード上に Claude 状態インジケータ（idle/busy/attention）
-- 許可プロンプト到着時にオーバーレイ: ツール名 + hint、**左ボタン = 承認 / 右ボタン = 拒否**（オーバーレイ表示中は Codex への PTT/Voice Chat 送信を抑止）、タップでも可
-- 承認後は元の画面へ
+ユーザー要望: 「右ボタンは Codex ⇔ Claude の切替にしたい」。オーバーレイ案ではなく **2 ビュー**にした。
+
+| 入力 | Codex ビュー | Claude ビュー |
+| --- | --- | --- |
+| 右ボタン (B) | Claude ビューへ | Codex ビューへ |
+| 左ボタン (A) | ChatGPT Push-to-talk（従来どおり） | 許可プロンプト中なら **承認** |
+| 画面タップ | Codex の Agent / Send / スワイプ | 左ピル = 承認、右ピル = 拒否、顔タップ = トランスクリプト |
+| Claude の許可プロンプト到着 | 自動で Claude ビューへ + 振動 + チャイム | 同左 |
+| A+B 2.5 秒 | メニューへ再起動 | 同左 |
+
+右ボタンはローカル処理になり、ChatGPT の Command Key 4（`ACT09`）は送らなくなった（ChatGPT 側の Fork 割当は無効）。
+
+実装: `codex_micro_app::suspendUi()/resumeUi()/loopBackground()`、`claude_buddy_app::setupEmbedded()/loopEmbedded()`。
+1 イテレーションで `M5.update()` を呼ぶのは表示中のビューだけ。非表示側はプロトコル・電池テレメトリ・完了アラート（振動/チャイム）だけ動かし、パネルと入力には触らない。
+Claude ビュー表示中は Codex の desk sleep（レール OFF）は走らない。
+
+不採用: 許可プロンプトのオーバーレイ方式 — 右ボタン切替の要望と両立させるには操作が増えるため。
+
+## Phase B 受入基準
+
+| # | 条件 | 結果 |
+| --- | --- | --- |
+| B1 | 右ボタンで Codex ⇔ Claude が切り替わる（`UNIFIED view=… reason=right_key`） | 🔲 |
+| B2 | Codex ビューで左ボタン長押し → ChatGPT の PTT が動く。右ボタンで ChatGPT 側に何も起きない | 🔲 |
+| B3 | Claude の許可待ちで自動的に Claude ビューへ + 振動 | 🔲 |
+| B4 | A または左ピルで承認、右ピルで拒否が Claude Desktop に反映 | 🔲 |
+| B5 | Claude ビュー表示中に Codex の Agent 完了 → チャイム/振動は鳴る。Codex に戻ると状態が最新 | 🔲 |
 
 ## 検証結果
 
 | # | 結果 | 日付 / 証拠 |
 | --- | --- | --- |
 | A1 | ✅ | 2026-08-23 シリアル: `UNIFIED bt_mac=2A:…:… name=Claude Watch XXXX` → `BUDDY nus attached` → `BLE vendor HID ready VID=303A PID=8360` → `CODEX_MICRO_STOPWATCH_READY` → `UNIFIED_STOPWATCH_READY` |
-| A2 | 🔲 | ユーザー実機確認待ち |
-| A3 | 🔲 | |
-| A4 | 🔲 | |
-| A5 | 🔲 | |
+| A2 | ✅ | 2026-08-23 ユーザー確認: Bluetooth 設定に `Claude Watch XXXX` |
+| A3 | ✅ | 2026-08-23 ユーザー確認: ChatGPT Desktop が Codex Micro として認識 |
+| A4 | ✅ | 2026-08-23 ユーザー確認: Claude Desktop Hardware Buddy も同時接続。シリアル `UNIFIED link connected=1` → `BUDDY time synced` → `BUDDY claude_link=live` |
+| A5 | 🔲 | Phase B の B2/B3 で確認 |
 | A6 | 🔲 | |

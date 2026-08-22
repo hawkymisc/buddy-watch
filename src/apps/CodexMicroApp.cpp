@@ -81,7 +81,8 @@ const char* kAgentKeys[] = {"AG00", "AG01", "AG02", "AG03", "AG04", "AG05"};
 
 CodexMicroBle codex;
 CodexMicroBle::Options bleOptions;
-bool keysSuppressed = false;
+bool rightKeyReserved = false;
+bool uiActive = true;
 CodexMicroState state;
 M5Canvas canvas(&M5.Display);
 M5PM1 powerManager;
@@ -301,6 +302,7 @@ bool noteActivity() {
   powerButtonGesture.cancel();
   pendingPowerClickWokeDisplay = false;
   lastActivityMs = millis();
+  if (!uiActive) return true;  // another view owns the panel
   if (deskSleeping) {
     wakeDeskSleep();
     return false;
@@ -435,7 +437,7 @@ dashboard::State dashboardState() {
 }
 
 void drawScreen() {
-  if (deskSleeping) return;
+  if (deskSleeping || !uiActive) return;
   const dashboard::State ui = dashboardState();
   dashboard::render(canvas, ui);
   canvas.pushSprite(0, 0);
@@ -824,7 +826,46 @@ namespace codex_micro_app {
 
 void setup() { setup(CodexMicroBle::Options{}); }
 
-void setKeysSuppressed(bool suppressed) { keysSuppressed = suppressed; }
+void setRightKeyReserved(bool reserved) { rightKeyReserved = reserved; }
+
+bool uiIsActive() { return uiActive; }
+
+void suspendUi() {
+  uiActive = false;
+  if (leftPressed) {
+    codex.sendKey(kLeftMicSwitch, 0);
+    leftPressed = false;
+  }
+  touchTracking = false;
+  clearTouchCandidate();
+  stopHaptic();
+}
+
+void resumeUi() {
+  uiActive = true;
+  lastActivityMs = millis();
+  if (deskSleeping) {
+    wakeDeskSleep();
+  } else {
+    appliedBrightness = kActiveBrightness;
+    M5.Display.setBrightness(kActiveBrightness);
+    M5.Display.setRotation(0);
+    drawScreen();
+  }
+}
+
+// Unified mode, Codex view hidden: keep the protocol, telemetry and agent
+// completion alerts alive without touching the input devices or the panel.
+void loopBackground() {
+  codex.poll();
+  CodexMicroState latest = codex.snapshot();
+  if (latest.dirty) detectAgentTransitions(latest);
+  state = latest;
+  updatePowerTelemetry();
+  expireCompletionBanner(millis());
+  updateHaptic();
+  updateVoiceChatClick();
+}
 
 // The mode launcher (src/main.cpp) has already called Serial.begin() and
 // M5.begin(); this entry point only brings up the Codex Micro surface.
@@ -944,7 +985,7 @@ void loop() {
 
   // Physical validation on the C152 enclosure: BtnA/GPIO2 is the left key and
   // BtnB/GPIO1 is the right key.
-  if (M5.BtnA.wasPressed() && !keysSuppressed) {
+  if (M5.BtnA.wasPressed()) {
     noteActivity();  // physical keys act even from a dark screen
     Serial.printf("BUTTON physical=left key=%s action=press\n", kLeftMicSwitch);
     pressMicSwitch(kLeftMicSwitch, leftPressed);
@@ -953,7 +994,7 @@ void loop() {
     Serial.printf("BUTTON physical=left key=%s action=release\n", kLeftMicSwitch);
     releaseMicSwitch(kLeftMicSwitch, leftPressed);
   }
-  if (M5.BtnB.wasPressed() && !keysSuppressed) {
+  if (M5.BtnB.wasPressed() && !rightKeyReserved) {
     noteActivity();
     rightPressedAtMs = millis();
     rightPressed = true;
@@ -962,7 +1003,7 @@ void loop() {
     startHaptic(kButtonHapticIntensity, kButtonHapticDurationMs);
     drawScreen();
   }
-  if (M5.BtnB.wasReleased()) {
+  if (M5.BtnB.wasReleased() && rightPressed) {
     const uint32_t heldMs = millis() - rightPressedAtMs;
     rightPressed = false;
     beginVoiceChatClick();

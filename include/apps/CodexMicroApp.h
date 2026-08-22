@@ -10,9 +10,15 @@ namespace codex_micro_app {
 void setup();
 // Unified mode: co-host other GATT services / a different BLE identity.
 void setup(const CodexMicroBle::Options& options);
-// While true, the physical keys are not forwarded to ChatGPT (the unified
-// mode borrows them for a Claude permission overlay).
-void setKeysSuppressed(bool suppressed);
+// Unified mode: the right key toggles views locally instead of sending
+// Command Key 4 to ChatGPT.
+void setRightKeyReserved(bool reserved);
+// Unified mode view switching. While suspended, loopBackground() keeps the
+// BLE protocol and alerts running but never touches input or the panel.
+void suspendUi();
+void resumeUi();
+bool uiIsActive();
+void loopBackground();
 void loop();
 // Release every held HID key/joystick before the launcher reboots.
 void releaseControls();

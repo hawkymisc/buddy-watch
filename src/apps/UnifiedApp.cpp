@@ -9,6 +9,7 @@
 
 #include "apps/BuddyBle.h"
 #include "apps/BuddyCore.h"
+#include "apps/ClaudeBuddyApp.h"
 #include "apps/CodexMicroApp.h"
 
 namespace unified_app {
@@ -18,6 +19,17 @@ constexpr char kNusServiceUuid[] = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 char deviceName[24] = "Claude Watch";
 bool hapticActive = false;
 uint32_t hapticUntilMs = 0;
+
+enum class View : uint8_t { Codex, Claude };
+View view = View::Codex;
+
+void showView(View next, const char* reason) {
+  if (next == view) return;
+  if (view == View::Codex) codex_micro_app::suspendUi(); else claude_buddy_app::suspendUi();
+  view = next;
+  if (view == View::Codex) codex_micro_app::resumeUi(); else claude_buddy_app::resumeUi();
+  Serial.printf("UNIFIED view=%s reason=%s\n", view == View::Codex ? "codex" : "claude", reason);
+}
 
 void attachBuddy(BLEServer* server) { buddy_ble::attach(server); }
 void onLink(bool connected, uint16_t connId) {
@@ -66,20 +78,32 @@ void setup() {
   options.extraAdvertisedUuid = kNusServiceUuid;
   options.linkHook = onLink;
   options.mtuHook = onMtu;
+  codex_micro_app::setRightKeyReserved(true);
   codex_micro_app::setup(options);
+  claude_buddy_app::setupEmbedded();
   Serial.println("UNIFIED_STOPWATCH_READY");
 }
 
 void loop() {
-  codex_micro_app::loop();
   const uint32_t now = millis();
   const buddy_core::Events ev = buddy_core::poll(now);
   if (ev.promptArrived) {
-    startHaptic(120);
-    M5.Speaker.tone(1800, 70);
+    // The Claude view does its own haptic/chime on promptArrived; only jump.
+    showView(View::Claude, "prompt");
   }
   if (ev.linkChanged) {
-    Serial.printf("UNIFIED claude=%s codex_ui=unchanged\n", ev.linkLive ? "live" : "lost");
+    Serial.printf("UNIFIED claude=%s\n", ev.linkLive ? "live" : "lost");
+  }
+
+  // Exactly one view calls M5.update() per iteration; the other runs its
+  // protocol in the background.
+  if (view == View::Codex) {
+    codex_micro_app::loop();
+    if (M5.BtnB.wasClicked()) showView(View::Claude, "right_key");
+  } else {
+    codex_micro_app::loopBackground();
+    claude_buddy_app::loopEmbedded(ev);
+    if (M5.BtnB.wasClicked()) showView(View::Codex, "right_key");
   }
   updateHaptic();
 }

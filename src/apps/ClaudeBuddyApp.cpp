@@ -56,6 +56,8 @@ int pressedPill = 0;  // 0 none, 1 approve, 2 deny
 char pressedPromptId[sizeof(buddy_state::Prompt::id)] = "";
 bool touchTracking = false;
 uint32_t lastPasskey = 0;
+bool embedded = false;
+bool uiActive = true;
 
 void startHaptic(uint32_t ms) {
   M5.Power.setVibration(kHaptic);
@@ -73,6 +75,7 @@ void chime(uint16_t freq, uint32_t ms) { M5.Speaker.tone(freq, ms); }
 
 bool noteActivity() {
   lastActivityMs = millis();
+  if (!uiActive) return true;
   if (appliedBrightness == kActiveBrightness) return true;
   appliedBrightness = kActiveBrightness;
   M5.Display.setBrightness(kActiveBrightness);
@@ -332,6 +335,7 @@ void drawPasskey(uint32_t pk) {
 }
 
 void drawScreen() {
+  if (!uiActive) return;
   const uint32_t now = millis();
   const bool connected = buddy_state::connected(snap, now);
   const buddy_state::Persona persona = buddy_state::derive(snap, now);
@@ -385,8 +389,7 @@ void updateDimming() {
 
 }  // namespace
 
-void setup() {
-  Serial.println("Claude Buddy StopWatch boot");
+void setupCommon() {
   kBackground = canvas.color565(0, 0, 0);
   kPanel = canvas.color565(0x11, 0x18, 0x20);
   kText = canvas.color565(0xE8, 0xEE, 0xF5);
@@ -403,8 +406,6 @@ void setup() {
   M5.Display.setBrightness(kActiveBrightness);
   M5.Speaker.setVolume(96);
 
-  buddy_core::begin();
-
   canvas.setColorDepth(16);
   canvas.setPsram(true);
   if (canvas.createSprite(kW, kH) == nullptr) {
@@ -416,6 +417,20 @@ void setup() {
     while (true) delay(1000);
   }
 
+  lastActivityMs = millis();
+}
+
+void setupEmbedded() {
+  Serial.println("Claude Buddy view (embedded) init");
+  embedded = true;
+  uiActive = false;  // the unified mode starts on the Codex view
+  setupCommon();
+}
+
+void setup() {
+  Serial.println("Claude Buddy StopWatch boot");
+  setupCommon();
+  buddy_core::begin();
   // Both modes run on the same chip, so by default they would share one BLE
   // address. macOS caches the GAP name and bond per address, and the Claude
   // Desktop picker only lists names starting with "Claude" — a watch first
@@ -438,15 +453,42 @@ void setup() {
   snprintf(deviceName, sizeof(deviceName), "Claude Watch %02X%02X", mac[4], mac[5]);
   buddy_ble::begin(deviceName);
 
-  lastActivityMs = millis();
   drawScreen();
   Serial.println("CLAUDE_BUDDY_STOPWATCH_READY");
 }
+
+void suspendUi() {
+  uiActive = false;
+  touchTracking = false;
+  pressedPill = 0;
+  M5.Power.setVibration(0);
+  hapticActive = false;
+}
+
+void resumeUi() {
+  uiActive = true;
+  lastActivityMs = millis();
+  appliedBrightness = kActiveBrightness;
+  M5.Display.setBrightness(kActiveBrightness);
+  M5.Display.setRotation(0);
+  drawScreen();
+}
+
+void tick(uint32_t now, const buddy_core::Events& ev);
 
 void loop() {
   M5.update();
   const uint32_t now = millis();
   const buddy_core::Events ev = buddy_core::poll(now);
+  tick(now, ev);
+}
+
+void loopEmbedded(const buddy_core::Events& ev) {
+  M5.update();
+  tick(millis(), ev);
+}
+
+void tick(uint32_t now, const buddy_core::Events& ev) {
   if (ev.promptArrived) {
     transcriptPage = false;
     noteActivity();
@@ -491,7 +533,7 @@ void loop() {
   if (M5.BtnA.wasClicked()) {
     if (noteActivity() && snap.prompt.active) decide(true, nullptr);
   }
-  if (M5.BtnB.wasClicked()) {
+  if (M5.BtnB.wasClicked() && !embedded) {  // unified mode: B toggles views
     if (noteActivity() && snap.prompt.active) decide(false, nullptr);
   }
 

@@ -4,7 +4,7 @@ M5Stack StopWatch Dev Kit C152 用の**起動メニュー付き**ファームウ
 
 | モード | 状態 | 元プロジェクト |
 | --- | --- | --- |
-| **Codex + Claude**（統合, beta） | Phase A 検証中 — [docs/UNIFIED_MODE.md](docs/UNIFIED_MODE.md) | 1 つの BLE 接続に HID + NUS を同居 |
+| **Codex + Claude**（統合） | 動作（両アプリ同時接続を実機確認） — [docs/UNIFIED_MODE.md](docs/UNIFIED_MODE.md) | 1 つの BLE 接続に HID + NUS を同居。右ボタンでビュー切替 |
 | **Codex Micro** | 動作 | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) `e4f5103` (MIT) |
 | **Claude Buddy** | 動作 | プロトコル: [anthropics/claude-desktop-buddy REFERENCE.md](https://github.com/anthropics/claude-desktop-buddy/blob/main/REFERENCE.md)。BLE ブリッジは同リポジトリの `ble_bridge.cpp` (MIT) を流用、UI は本リポジトリ独自 |
 
