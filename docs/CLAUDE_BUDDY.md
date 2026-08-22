@@ -34,6 +34,17 @@ Claude Desktop（macOS / Windows）の **Hardware Buddy** BLE API を喋るモ�
 
 30 秒無操作で減光（プロンプト中・パスキー中は減光しない）。A+B 2.5 秒長押しでメニューへ。
 
+## Bluetooth アドレスはモードごとに別
+
+Codex モードは工場出荷の BT アドレス、Claude Buddy モードは **locally-administered ビットを立てた別アドレス**
+（例: `28:84:…` → `2A:84:…`）で広告する。macOS は GAP 名とボンドをアドレス単位でキャッシュするため、
+同一アドレスだと先にボンドした「Codex Micro Watch」の名前が残り、Claude Desktop のピッカー（`Claude` で始まる名前だけ表示）に
+出てこない。アドレスを分けることで両モードのペアリング記録が独立する。
+
+`BUDDY bt_mac=…` がシリアルに出る。アドレス変更前にボンドした記録が Mac に残っている場合は、
+**システム設定 → Bluetooth** で古い「Codex Micro Watch」を削除しても Codex モード側の再ペアリングが必要になるだけで、
+Buddy 側はそのまま新しいデバイスとして出る。
+
 ## ペアリング手順（macOS）
 
 1. 時計のメニューで **Claude Buddy** を選ぶ（`CLAUDE_BUDDY_STOPWATCH_READY`）

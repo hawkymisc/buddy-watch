@@ -8,6 +8,7 @@
 #include <M5Unified.h>
 #include <Preferences.h>
 #include <esp_mac.h>
+#include <esp_system.h>
 
 #include <cmath>
 
@@ -553,10 +554,25 @@ void setup() {
     while (true) delay(1000);
   }
 
+  // Both modes run on the same chip, so by default they would share one BLE
+  // address. macOS caches the GAP name and bond per address, and the Claude
+  // Desktop picker only lists names starting with "Claude" — a watch first
+  // bonded as "Codex Micro Watch" would therefore never appear. Give this mode
+  // its own public address by setting the locally-administered bit on the
+  // factory base MAC (must happen before the BT controller starts).
+  uint8_t base[6] = {};
+  esp_efuse_mac_get_default(base);
+  base[0] |= 0x02;
+  const esp_err_t macErr = esp_base_mac_addr_set(base);
+  if (macErr != ESP_OK) {
+    Serial.printf("BUDDY base mac override failed err=%d\n", static_cast<int>(macErr));
+  }
   // REFERENCE.md: advertise a name starting with "Claude"; a MAC suffix keeps
   // several devices distinguishable in the desktop picker.
   uint8_t mac[6] = {};
   esp_read_mac(mac, ESP_MAC_BT);
+  Serial.printf("BUDDY bt_mac=%02X:%02X:%02X:%02X:%02X:%02X\n", mac[0], mac[1], mac[2], mac[3],
+                mac[4], mac[5]);
   snprintf(deviceName, sizeof(deviceName), "Claude Watch %02X%02X", mac[4], mac[5]);
   buddy_ble::begin(deviceName);
 
