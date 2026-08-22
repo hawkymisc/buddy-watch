@@ -832,12 +832,10 @@ bool uiIsActive() { return uiActive; }
 
 void suspendUi() {
   uiActive = false;
-  if (leftPressed) {
-    codex.sendKey(kLeftMicSwitch, 0);
-    leftPressed = false;
-  }
-  touchTracking = false;
-  clearTouchCandidate();
+  // Release every control the host may still see as held (mic key, pending
+  // voice-chat pulse, a swipe's analog-stick direction) before the view goes
+  // away; otherwise ChatGPT keeps acting on a stuck input.
+  releaseControlsForPowerOff();
   stopHaptic();
 }
 
