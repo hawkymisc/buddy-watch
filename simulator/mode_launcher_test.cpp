@@ -38,15 +38,18 @@ int main() {
   EXPECT(entryAtPoint(kPillLeft + kPillWidth, pillTop(0) + 1) == -1);
 
   // Both modes are launchable.
-  EXPECT(kEntries[0].mode == Mode::CodexMicro);
-  EXPECT(kEntries[1].mode == Mode::ClaudeBuddy);
-  EXPECT(selectable(0));
-  EXPECT(selectable(1));
+  EXPECT(kEntries[0].mode == Mode::Unified);
+  EXPECT(kEntries[1].mode == Mode::CodexMicro);
+  EXPECT(kEntries[2].mode == Mode::ClaudeBuddy);
+  EXPECT(selectable(0) && selectable(1) && selectable(2));
+  EXPECT(entryAtPoint(cx, pillTop(2) + kPillHeight / 2) == 2);
+  EXPECT(pillTop(2) + kPillHeight <= 400);  // footer hints start at y=404
   EXPECT(!selectable(-1));
   EXPECT(!selectable(kEntryCount));
 
   EXPECT(std::string_view(modeName(Mode::CodexMicro)) == "codex_micro");
   EXPECT(std::string_view(modeName(Mode::None)) == "none");
+  EXPECT(std::string_view(modeName(Mode::Unified)) == "unified");
 
   std::puts("mode_launcher_test OK");
   return 0;

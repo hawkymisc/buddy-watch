@@ -80,6 +80,8 @@ constexpr char kSendKey[] = "ACT12";
 const char* kAgentKeys[] = {"AG00", "AG01", "AG02", "AG03", "AG04", "AG05"};
 
 CodexMicroBle codex;
+CodexMicroBle::Options bleOptions;
+bool keysSuppressed = false;
 CodexMicroState state;
 M5Canvas canvas(&M5.Display);
 M5PM1 powerManager;
@@ -820,9 +822,14 @@ void releaseMicSwitch(const char* key, bool& pressed) {
 
 namespace codex_micro_app {
 
+void setup() { setup(CodexMicroBle::Options{}); }
+
+void setKeysSuppressed(bool suppressed) { keysSuppressed = suppressed; }
+
 // The mode launcher (src/main.cpp) has already called Serial.begin() and
 // M5.begin(); this entry point only brings up the Codex Micro surface.
-void setup() {
+void setup(const CodexMicroBle::Options& options) {
+  bleOptions = options;
   Serial.println("Codex Micro StopWatch port boot");
   quotaWaitingSinceMs = millis();
   M5.Display.setRotation(0);
@@ -896,7 +903,7 @@ void setup() {
   }
 #endif
 
-  codex.begin();
+  codex.begin(bleOptions);
   state = codex.snapshot();
   lastActivityMs = millis();
   updatePowerTelemetry(true);
@@ -937,7 +944,7 @@ void loop() {
 
   // Physical validation on the C152 enclosure: BtnA/GPIO2 is the left key and
   // BtnB/GPIO1 is the right key.
-  if (M5.BtnA.wasPressed()) {
+  if (M5.BtnA.wasPressed() && !keysSuppressed) {
     noteActivity();  // physical keys act even from a dark screen
     Serial.printf("BUTTON physical=left key=%s action=press\n", kLeftMicSwitch);
     pressMicSwitch(kLeftMicSwitch, leftPressed);
@@ -946,7 +953,7 @@ void loop() {
     Serial.printf("BUTTON physical=left key=%s action=release\n", kLeftMicSwitch);
     releaseMicSwitch(kLeftMicSwitch, leftPressed);
   }
-  if (M5.BtnB.wasPressed()) {
+  if (M5.BtnB.wasPressed() && !keysSuppressed) {
     noteActivity();
     rightPressedAtMs = millis();
     rightPressed = true;

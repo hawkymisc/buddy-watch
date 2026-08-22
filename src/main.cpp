@@ -13,6 +13,7 @@
 #include "ModeLauncher.h"
 #include "apps/ClaudeBuddyApp.h"
 #include "apps/CodexMicroApp.h"
+#include "apps/UnifiedApp.h"
 
 namespace {
 
@@ -145,9 +146,9 @@ void drawMenu() {
   canvas.setFont(&fonts::FreeSans9pt7b);
   canvas.setTextColor(kMuted, kBackground);
   canvas.drawString("A: Codex Micro   B: Claude Buddy",
-                    mode_launcher::kPanelWidth / 2, 372);
+                    mode_launcher::kPanelWidth / 2, 404);
   canvas.drawString("Hold A+B 2.5s in a mode to return",
-                    mode_launcher::kPanelWidth / 2, 396);
+                    mode_launcher::kPanelWidth / 2, 426);
   canvas.pushSprite(0, 0);
 }
 
@@ -165,6 +166,9 @@ void launch(Mode mode) {
       break;
     case Mode::ClaudeBuddy:
       claude_buddy_app::setup();
+      break;
+    case Mode::Unified:
+      unified_app::setup();
       break;
     case Mode::None:
       // Unreachable: selectable() gates the menu. Fall back to the menu.
@@ -208,8 +212,8 @@ void menuLoop() {
     if (activeMode == Mode::None) drawMenu();
   }
 
-  if (M5.BtnA.wasClicked()) selectEntry(0);
-  if (M5.BtnB.wasClicked()) selectEntry(1);
+  if (M5.BtnA.wasClicked()) selectEntry(1);
+  if (M5.BtnB.wasClicked()) selectEntry(2);
   delay(8);
 }
 
@@ -231,6 +235,7 @@ void updateReturnToMenu() {
   Serial.println("LAUNCHER return_to_menu=restart");
   if (activeMode == Mode::CodexMicro) codex_micro_app::releaseControls();
   if (activeMode == Mode::ClaudeBuddy) claude_buddy_app::releaseControls();
+  if (activeMode == Mode::Unified) unified_app::releaseControls();
   Serial.flush();
   pulseHaptic(kRejectHapticMs);
   esp_restart();
@@ -264,7 +269,7 @@ void setup() {
     Serial.println("LAUNCHER prefs open failed; last mode not persisted");
   }
   lastMode = static_cast<Mode>(prefs.getUChar(kPrefsLastMode, 0));
-  if (lastMode != Mode::CodexMicro && lastMode != Mode::ClaudeBuddy) {
+  if (lastMode != Mode::CodexMicro && lastMode != Mode::ClaudeBuddy && lastMode != Mode::Unified) {
     lastMode = Mode::None;
   }
 
@@ -300,6 +305,10 @@ void loop() {
       break;
     case Mode::ClaudeBuddy:
       claude_buddy_app::loop();
+      updateReturnToMenu();
+      break;
+    case Mode::Unified:
+      unified_app::loop();
       updateReturnToMenu();
       break;
     case Mode::None:

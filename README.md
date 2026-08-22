@@ -4,12 +4,13 @@ M5Stack StopWatch Dev Kit C152 用の**起動メニュー付き**ファームウ
 
 | モード | 状態 | 元プロジェクト |
 | --- | --- | --- |
+| **Codex + Claude**（統合, beta） | Phase A 検証中 — [docs/UNIFIED_MODE.md](docs/UNIFIED_MODE.md) | 1 つの BLE 接続に HID + NUS を同居 |
 | **Codex Micro** | 動作 | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) `e4f5103` (MIT) |
 | **Claude Buddy** | 動作 | プロトコル: [anthropics/claude-desktop-buddy REFERENCE.md](https://github.com/anthropics/claude-desktop-buddy/blob/main/REFERENCE.md)。BLE ブリッジは同リポジトリの `ble_bridge.cpp` (MIT) を流用、UI は本リポジトリ独自 |
 
 ## 操作
 
-- 起動メニュー: ピルをタップ、または **物理 A キー = Codex Micro / B キー = Claude Buddy**。
+- 起動メニュー: ピルをタップ（一番上が **Codex + Claude** 統合モード）、または **物理 A キー = Codex Micro / B キー = Claude Buddy**。
 - モード内で **A+B を 2.5 秒同時長押し** → 再起動してメニューに戻る。
 - BLE 名は **Codex Micro Watch**（本物の Codex Micro と見分けるため upstream の `Codex Micro` から変更。ホスト識別は VID/PID なので名前は自由）。
 - Claude Buddy モード: BLE 名 **Claude Watch XXXX**。Claude Desktop の **Help → Troubleshooting → Enable Developer Mode → Developer → Open Hardware Buddy… → Connect** でペアリング（時計に出る 6 桁パスキーを入力）。許可プロンプトが来たら **A / 左ピル = 承認、B / 右ピル = 拒否**。顔をタップで直近トランスクリプト表示。詳細は [docs/CLAUDE_BUDDY.md](docs/CLAUDE_BUDDY.md)。

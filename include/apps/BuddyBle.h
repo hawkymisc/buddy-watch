@@ -14,7 +14,16 @@
 // TX      6e400003-... (device -> desktop, NOTIFY)
 namespace buddy_ble {
 
+// Standalone: init the BT stack, create a server, require LE Secure
+// Connections with a displayed passkey, and advertise.
 void begin(const char* deviceName);
+// Co-hosted: add the NUS service to an existing server created by another
+// protocol (unified mode). Characteristics require link encryption but not
+// MITM so the host's existing Just Works bond is accepted. The owner must
+// forward connection/MTU events via noteLink()/noteMtu().
+void attach(void* bleServer);
+void noteLink(bool connected);
+void noteMtu(uint16_t mtu);
 bool connected();
 bool secure();          // LE Secure Connections bonding completed
 uint32_t passkey();     // non-zero while a 6-digit passkey should be shown

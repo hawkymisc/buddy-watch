@@ -6,7 +6,6 @@
 
 #include <Arduino.h>
 #include <M5Unified.h>
-#include <Preferences.h>
 #include <esp_mac.h>
 #include <esp_system.h>
 
@@ -14,6 +13,7 @@
 
 #include "BuddyState.h"
 #include "apps/BuddyBle.h"
+#include "apps/BuddyCore.h"
 
 namespace claude_buddy_app {
 namespace {
@@ -28,8 +28,6 @@ constexpr uint32_t kFrameMs = 50;
 constexpr uint32_t kHeartMs = 1500;
 constexpr uint32_t kDecisionBannerMs = 1200;
 constexpr uint8_t kHaptic = 176;
-constexpr size_t kLineCapacity = 4608;
-constexpr char kPrefsNamespace[] = "buddy";
 
 // Approve / deny pills on the prompt screen.
 constexpr int kPillTop = 366;
@@ -42,18 +40,9 @@ uint16_t kBackground, kPanel, kText, kMuted, kAccent, kAccentDim, kGreen, kRed,
     kBlue, kPink, kTrack;
 
 M5Canvas canvas(&M5.Display);
-Preferences prefs;
-DynamicJsonDocument json(buddy_state::kJsonCapacity);
-buddy_state::Snapshot snap;
-char lineBuf[kLineCapacity];
-size_t lineLen = 0;
-bool lineOverflow = false;
+const buddy_state::Snapshot& snap = buddy_core::snapshot();
 char deviceName[24] = "Claude Watch";
-char txBuf[512];
 
-uint16_t approvals = 0;
-uint16_t denials = 0;
-uint32_t promptShownAtMs = 0;
 uint32_t heartUntilMs = 0;
 uint32_t decisionBannerUntilMs = 0;
 bool decisionWasApprove = false;
@@ -66,7 +55,6 @@ uint32_t hapticUntilMs = 0;
 int pressedPill = 0;  // 0 none, 1 approve, 2 deny
 char pressedPromptId[sizeof(buddy_state::Prompt::id)] = "";
 bool touchTracking = false;
-bool wasConnected = false;
 uint32_t lastPasskey = 0;
 
 void startHaptic(uint32_t ms) {
@@ -83,39 +71,6 @@ void updateHaptic() {
 
 void chime(uint16_t freq, uint32_t ms) { M5.Speaker.tone(freq, ms); }
 
-void send(const char* s, int len) {
-  if (len <= 0) return;
-  buddy_ble::write(reinterpret_cast<const uint8_t*>(s), static_cast<size_t>(len));
-}
-
-void sendAck(const char* cmd, bool ok, const char* error = nullptr) {
-  send(txBuf, buddy_state::buildAck(txBuf, sizeof(txBuf), cmd, ok, 0, error));
-}
-
-void sendStatus() {
-  const int level = M5.Power.getBatteryLevel();
-  const int current = M5.Power.getBatteryCurrent();  // M5Unified: +charging
-  buddy_state::StatusInput in{
-      snap.name,
-      snap.owner,
-      buddy_ble::secure(),
-      level < 0 ? 0 : level,
-      M5.Power.getBatteryVoltage(),
-      -current,
-      M5.Power.getVBUSVoltage() > 4000,
-      millis() / 1000,
-      ESP.getFreeHeap(),
-      approvals,
-      denials,
-  };
-  send(txBuf, buddy_state::buildStatus(txBuf, sizeof(txBuf), in));
-}
-
-void saveStats() {
-  prefs.putUShort("appr", approvals);
-  prefs.putUShort("deny", denials);
-}
-
 bool noteActivity() {
   lastActivityMs = millis();
   if (appliedBrightness == kActiveBrightness) return true;
@@ -124,99 +79,13 @@ bool noteActivity() {
   return false;  // the waking tap is swallowed
 }
 
-// `expectedId` binds the decision to the prompt that was on screen when the
-// gesture started; a prompt swapped in by a heartbeat mid-gesture is not
-// answered by accident.
 void decide(bool approve, const char* expectedId) {
-  if (!snap.prompt.active) return;
-  if (expectedId && strcmp(expectedId, snap.prompt.id) != 0) {
-    Serial.printf("BUDDY decision ignored: prompt changed (%s -> %s)\n", expectedId,
-                  snap.prompt.id);
-    return;
-  }
-  const uint32_t responseMs = millis() - promptShownAtMs;
-  send(txBuf, buddy_state::buildPermission(txBuf, sizeof(txBuf), snap.prompt.id, approve));
-  Serial.printf("BUDDY decision=%s id=%s response_ms=%lu\n",
-                approve ? "once" : "deny", snap.prompt.id,
-                static_cast<unsigned long>(responseMs));
-  if (approve) {
-    approvals++;
-    if (responseMs < 5000) heartUntilMs = millis() + kHeartMs;
-  } else {
-    denials++;
-  }
-  saveStats();
+  uint32_t responseMs = 0;
+  if (!buddy_core::decide(approve, expectedId, &responseMs)) return;
+  if (approve && responseMs < 5000) heartUntilMs = millis() + kHeartMs;
   decisionWasApprove = approve;
   decisionBannerUntilMs = millis() + kDecisionBannerMs;
-  // Clear locally so a double press cannot answer twice; the next heartbeat
-  // confirms the desktop's view either way.
-  snap.prompt = buddy_state::Prompt{};
   startHaptic(45);
-}
-
-void handleLine(const char* line) {
-  const uint32_t now = millis();
-  const buddy_state::Outcome o = buddy_state::applyLine(line, snap, now, json);
-  switch (o.kind) {
-    case buddy_state::Kind::Invalid:
-      Serial.printf("BUDDY rx invalid len=%u\n", static_cast<unsigned>(strlen(line)));
-      return;
-    case buddy_state::Kind::Snapshot:
-      if (o.promptArrived) {
-        promptShownAtMs = now;
-        transcriptPage = false;
-        noteActivity();
-        startHaptic(120);
-        chime(1800, 70);
-        Serial.printf("BUDDY prompt id=%s tool=%s\n", snap.prompt.id, snap.prompt.tool);
-      }
-      if (o.promptCleared) Serial.println("BUDDY prompt cleared by desktop");
-      return;
-    case buddy_state::Kind::Time:
-      Serial.println("BUDDY time synced");
-      return;
-    case buddy_state::Kind::Turn:
-      return;
-    case buddy_state::Kind::Ignored:
-      if (o.cmd[0]) Serial.printf("BUDDY cmd=%s ignored\n", o.cmd);
-      return;
-    case buddy_state::Kind::Command:
-      break;
-  }
-  if (o.wantsStatus) {
-    sendStatus();
-  } else if (o.wantsUnpair) {
-    buddy_ble::clearBonds();
-    sendAck("unpair", true);
-  } else if (o.needsAck) {
-    if (strcmp(o.cmd, "name") == 0 && o.ackOk) prefs.putString("name", snap.name);
-    if (strcmp(o.cmd, "owner") == 0 && o.ackOk) prefs.putString("owner", snap.owner);
-    sendAck(o.cmd, o.ackOk, o.ackOk ? nullptr : "unsupported");
-  }
-}
-
-void pumpBle() {
-  while (buddy_ble::available()) {
-    const int c = buddy_ble::read();
-    if (c < 0) break;
-    if (c == '\n' || c == '\r') {
-      if (lineOverflow) {
-        Serial.println("BUDDY rx line dropped: too long");
-        lineOverflow = false;
-      } else if (lineLen > 0 && lineBuf[0] == '{') {
-        lineBuf[lineLen] = 0;
-        handleLine(lineBuf);
-      }
-      lineLen = 0;
-      continue;
-    }
-    if (lineOverflow) continue;
-    if (lineLen + 1 >= kLineCapacity) {
-      lineOverflow = true;
-      continue;
-    }
-    lineBuf[lineLen++] = static_cast<char>(c);
-  }
 }
 
 // ---------------------------------------------------------------- drawing
@@ -360,11 +229,11 @@ void drawStatusLines() {
   if (snap.tokensToday >= 1000) {
     snprintf(tokens, sizeof(tokens), "today %lu.%luk tokens   appr %u  deny %u",
              static_cast<unsigned long>(snap.tokensToday / 1000),
-             static_cast<unsigned long>((snap.tokensToday % 1000) / 100), approvals,
-             denials);
+             static_cast<unsigned long>((snap.tokensToday % 1000) / 100), buddy_core::approvals(),
+             buddy_core::denials());
   } else {
     snprintf(tokens, sizeof(tokens), "today %lu tokens   appr %u  deny %u",
-             static_cast<unsigned long>(snap.tokensToday), approvals, denials);
+             static_cast<unsigned long>(snap.tokensToday), buddy_core::approvals(), buddy_core::denials());
   }
   canvas.drawString(tokens, kCx, 346);
   canvas.drawString("tap: transcript   A+B hold: menu", kCx, 370);
@@ -534,14 +403,7 @@ void setup() {
   M5.Display.setBrightness(kActiveBrightness);
   M5.Speaker.setVolume(96);
 
-  if (!prefs.begin(kPrefsNamespace, false)) {
-    Serial.println("BUDDY prefs open failed; stats will not persist");
-  }
-  approvals = prefs.getUShort("appr", 0);
-  denials = prefs.getUShort("deny", 0);
-  prefs.getString("name", snap.name, sizeof(snap.name));
-  if (!snap.name[0]) strncpy(snap.name, "Buddy", sizeof(snap.name));
-  prefs.getString("owner", snap.owner, sizeof(snap.owner));
+  buddy_core::begin();
 
   canvas.setColorDepth(16);
   canvas.setPsram(true);
@@ -583,8 +445,15 @@ void setup() {
 
 void loop() {
   M5.update();
-  pumpBle();
   const uint32_t now = millis();
+  const buddy_core::Events ev = buddy_core::poll(now);
+  if (ev.promptArrived) {
+    transcriptPage = false;
+    noteActivity();
+    startHaptic(120);
+    chime(1800, 70);
+  }
+  if (ev.linkChanged && ev.linkLive) noteActivity();
 
   const uint32_t pk = buddy_ble::passkey();
   if (pk && !lastPasskey) {
@@ -592,12 +461,6 @@ void loop() {
     chime(1400, 60);
   }
   lastPasskey = pk;
-  const bool connectedNow = buddy_state::connected(snap, now);
-  if (connectedNow != wasConnected) {
-    Serial.printf("BUDDY claude_link=%s\n", connectedNow ? "live" : "lost");
-    wasConnected = connectedNow;
-    if (connectedNow) noteActivity();
-  }
 
   const auto touch = M5.Touch.getDetail();
   if (touch.wasPressed()) {

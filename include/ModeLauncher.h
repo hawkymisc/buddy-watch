@@ -11,6 +11,7 @@ enum class Mode : std::uint8_t {
   None = 0,
   CodexMicro = 1,
   ClaudeBuddy = 2,
+  Unified = 3,
 };
 
 struct Entry {
@@ -20,8 +21,9 @@ struct Entry {
   bool available;
 };
 
-constexpr int kEntryCount = 2;
+constexpr int kEntryCount = 3;
 constexpr Entry kEntries[kEntryCount] = {
+    {Mode::Unified, "Codex + Claude", "both on one BLE link (beta)", true},
     {Mode::CodexMicro, "Codex Micro", "BLE controller for ChatGPT", true},
     {Mode::ClaudeBuddy, "Claude Buddy", "Claude Desktop hardware buddy", true},
 };
@@ -30,10 +32,10 @@ constexpr Entry kEntries[kEntryCount] = {
 constexpr int kPanelWidth = 466;
 constexpr int kPanelHeight = 466;
 constexpr int kPillWidth = 300;
-constexpr int kPillHeight = 84;
+constexpr int kPillHeight = 76;
 constexpr int kPillLeft = (kPanelWidth - kPillWidth) / 2;
-constexpr int kFirstPillTop = 150;
-constexpr int kPillGap = 26;
+constexpr int kFirstPillTop = 122;
+constexpr int kPillGap = 16;
 
 constexpr int pillTop(int index) {
   return kFirstPillTop + index * (kPillHeight + kPillGap);
@@ -61,6 +63,8 @@ inline const char* modeName(Mode mode) {
       return "codex_micro";
     case Mode::ClaudeBuddy:
       return "claude_buddy";
+    case Mode::Unified:
+      return "unified";
     case Mode::None:
       break;
   }

@@ -46,7 +46,18 @@ class CodexMicroBle {
   static constexpr uint16_t kProductId = 0x8360;
   static constexpr uint8_t kReportId = 6;
 
+  // Optional co-hosting hooks used by the unified Codex + Claude mode. All
+  // default to "Codex Micro only" behaviour.
+  struct Options {
+    const char* deviceName = nullptr;               // nullptr = "Codex Micro Watch"
+    void (*serviceHook)(BLEServer*) = nullptr;      // add services before advertising
+    const char* extraAdvertisedUuid = nullptr;      // 128-bit UUID for the advertisement
+    void (*linkHook)(bool connected, uint16_t connId) = nullptr;
+    void (*mtuHook)(uint16_t mtu) = nullptr;
+  };
+
   void begin();
+  void begin(const Options& options);
   void poll();
   void setBattery(uint8_t percentage, bool charging);
   void sendKey(const char* key, uint8_t action, int8_t agent = -1);
@@ -109,6 +120,7 @@ class CodexMicroBle {
   void sendJson(const String& json);
   void updateThreadLighting(JsonArrayConst values);
 
+  Options options_;
   BLEHIDDevice* hid_ = nullptr;
   BLEServer* server_ = nullptr;
   BLEService* hidService_ = nullptr;

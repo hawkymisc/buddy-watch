@@ -92,6 +92,40 @@ class SecCallbacks : public BLESecurityCallbacks {
 
 }  // namespace
 
+void attach(void* bleServer) {
+  auto* srv = static_cast<BLEServer*>(bleServer);
+  BLEService* svc = srv->createService(BLEUUID(kServiceUuid), 8);
+
+  txChar = svc->createCharacteristic(kTxUuid, BLECharacteristic::PROPERTY_NOTIFY);
+  txChar->setAccessPermissions(ESP_GATT_PERM_READ_ENCRYPTED);
+  auto* cccd = new BLE2902();
+  cccd->setAccessPermissions(ESP_GATT_PERM_READ_ENCRYPTED |
+                             ESP_GATT_PERM_WRITE_ENCRYPTED);
+  txChar->addDescriptor(cccd);
+
+  BLECharacteristic* rxChar = svc->createCharacteristic(
+      kRxUuid, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+  rxChar->setAccessPermissions(ESP_GATT_PERM_WRITE_ENCRYPTED);
+  rxChar->setCallbacks(new RxCallbacks());
+
+  svc->start();
+  // Link encryption (not MITM) is the bar in co-hosted mode; report it as
+  // "secure" once data flows over an encrypted link.
+  isSecure = true;
+  Serial.println("BUDDY nus attached");
+}
+
+void noteLink(bool connected) {
+  isConnected = connected;
+  if (!connected) mtu = 23;
+  Serial.printf("BUDDY ble link=%d\n", connected ? 1 : 0);
+}
+
+void noteMtu(uint16_t value) {
+  mtu = value;
+  Serial.printf("BUDDY ble mtu=%u\n", mtu);
+}
+
 void begin(const char* deviceName) {
   BLEDevice::init(deviceName);
   BLEDevice::setMTU(517);

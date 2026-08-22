@@ -125,6 +125,7 @@ class CodexMicroBle::ServerCallbacks final : public BLEServerCallbacks {
   void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
     if (param != nullptr) {
       owner_.onConnectionEvent(true, param->connect.conn_id);
+      if (owner_.options_.linkHook) owner_.options_.linkHook(true, param->connect.conn_id);
     }
     // macOS owns the first connection for HOGP. Keep advertising so the
     // companion can establish a second app-level connection to the private
@@ -135,8 +136,13 @@ class CodexMicroBle::ServerCallbacks final : public BLEServerCallbacks {
   void onDisconnect(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
     if (param != nullptr) {
       owner_.onConnectionEvent(false, param->disconnect.conn_id);
+      if (owner_.options_.linkHook) owner_.options_.linkHook(false, param->disconnect.conn_id);
     }
     BLEDevice::startAdvertising();
+  }
+
+  void onMtuChanged(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
+    if (param != nullptr && owner_.options_.mtuHook) owner_.options_.mtuHook(param->mtu.mtu);
   }
 #endif
 
@@ -178,7 +184,10 @@ class CodexMicroBle::QuotaCallbacks final : public BLECharacteristicCallbacks {
   CodexMicroBle& owner_;
 };
 
-void CodexMicroBle::begin() {
+void CodexMicroBle::begin() { begin(Options{}); }
+
+void CodexMicroBle::begin(const Options& options) {
+  options_ = options;
   stateMutex_ = xSemaphoreCreateMutex();
   outputQueue_ = xQueueCreate(16, sizeof(PendingOutputReport));
   if (outputQueue_ == nullptr) {
@@ -193,7 +202,7 @@ void CodexMicroBle::begin() {
     Serial.println("BLE quota write queue allocation failed");
   }
 
-  BLEDevice::init(kDeviceName);
+  BLEDevice::init(options_.deviceName ? options_.deviceName : kDeviceName);
   BLEDevice::setSecurityCallbacks(new SecurityCallbacks());
 
 #if defined(CODEX_STOPWATCH_USB_MIC) && defined(CONFIG_BLUEDROID_ENABLED)
@@ -347,9 +356,14 @@ void CodexMicroBle::begin() {
   quotaService->start();
 #endif
 
+  if (options_.serviceHook) options_.serviceHook(server);
+
   BLEAdvertising* advertising = BLEDevice::getAdvertising();
   advertising->setAppearance(GENERIC_HID);
   advertising->addServiceUUID(hidService_->getUUID());
+  // One 128-bit UUID fits the 31-byte advertisement next to the 16-bit HID
+  // UUID; the second one spills into the scan response automatically.
+  if (options_.extraAdvertisedUuid) advertising->addServiceUUID(options_.extraAdvertisedUuid);
   advertising->addServiceUUID(kQuotaServiceUuid);
   advertising->setScanResponse(true);
   advertising->setMinPreferred(0x06);
