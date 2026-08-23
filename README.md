@@ -1,22 +1,25 @@
-# M5Stack StopWatch — mode launcher firmware
+# buddy-watch — multi-mode firmware for the M5Stack StopWatch
 
-M5Stack StopWatch Dev Kit C152 用の**起動メニュー付き**ファームウェア。電源投入時にモードを選んで起動する。
+**English** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-| モード | 状態 | 元プロジェクト |
+Firmware for the **M5Stack StopWatch Dev Kit C152** with a **boot-time mode menu**. Pick a mode when the watch powers on:
+
+| Mode | Status | Based on |
 | --- | --- | --- |
-| **Codex + Claude**（統合） | 動作（両アプリ同時接続を実機確認） — [docs/UNIFIED_MODE.md](docs/UNIFIED_MODE.md) | 1 つの BLE 接続に HID + NUS を同居。右ボタンでビュー切替 |
-| **Codex Micro** | 動作 | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) `e4f5103` (MIT) |
-| **Claude Buddy** | 動作 | プロトコル: [anthropics/claude-desktop-buddy REFERENCE.md](https://github.com/anthropics/claude-desktop-buddy/blob/main/REFERENCE.md)。BLE ブリッジは同リポジトリの `ble_bridge.cpp` (MIT) を流用、UI は本リポジトリ独自 |
+| **Codex + Claude** (unified) | Working — both desktop apps connected at once on real hardware — [docs/UNIFIED_MODE.md](docs/UNIFIED_MODE.md) | HID + Nordic UART on one BLE link; the right key switches views |
+| **Codex Micro** | Working | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) `e4f5103` (MIT) |
+| **Claude Buddy** | Working | Protocol: [anthropics/claude-desktop-buddy REFERENCE.md](https://github.com/anthropics/claude-desktop-buddy/blob/main/REFERENCE.md). The BLE bridge is adapted from that repository's `ble_bridge.cpp` (MIT); the UI is original to this repository |
 
-## 操作
+## Controls
 
-- 起動メニュー: ピルをタップ（一番上が **Codex + Claude** 統合モード）、または **物理 A キー = Codex Micro / B キー = Claude Buddy**。
-- モード内で **A+B を 2.5 秒同時長押し** → 再起動してメニューに戻る。
-- BLE 名は **Codex Micro Watch**（本物の Codex Micro と見分けるため upstream の `Codex Micro` から変更。ホスト識別は VID/PID なので名前は自由）。
-- Claude Buddy モード: BLE 名 **Claude Watch XXXX**。Claude Desktop の **Help → Troubleshooting → Enable Developer Mode → Developer → Open Hardware Buddy… → Connect** でペアリング（時計に出る 6 桁パスキーを入力）。許可プロンプトが来たら **A / 左ピル = 承認、B / 右ピル = 拒否**。顔をタップで直近トランスクリプト表示。詳細は [docs/CLAUDE_BUDDY.md](docs/CLAUDE_BUDDY.md)。
-- 最後に選んだモードは NVS に記録され、メニューでアクセント枠が付く（自動起動はしない）。
+- Boot menu: tap a pill (the top one is the **Codex + Claude** unified mode), or press the **left key (A) = Codex Micro / right key (B) = Claude Buddy**.
+- Inside any mode, **hold A+B for 2.5 s** to reboot into the menu.
+- Codex Micro advertises as **Codex Micro Watch** (renamed from upstream's `Codex Micro` so a real Micro stays distinguishable; ChatGPT identifies the device by VID/PID, not by name).
+- Claude Buddy advertises as **Claude Watch XXXX** on its own BLE address. Pair from Claude Desktop: **Help → Troubleshooting → Enable Developer Mode → Developer → Open Hardware Buddy… → Connect**, then type the 6-digit passkey shown on the watch. On a permission prompt, **A / left pill = approve, B / right pill = deny**. Tap the face for the recent transcript. Details: [docs/CLAUDE_BUDDY.md](docs/CLAUDE_BUDDY.md).
+- Unified mode: the Codex dashboard and the Claude face share the screen. **Right key (B) toggles views**; a Claude permission prompt jumps to the Claude view with haptics and a chime. The right key is handled locally and no longer sends Command Key 4 to ChatGPT.
+- The last selected mode is remembered in NVS and highlighted in the menu (no auto-start).
 
-## ビルドと書き込み（このリポジトリの手順）
+## Build and flash
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install platformio==6.1.19
@@ -25,24 +28,26 @@ python3 -m venv .venv && .venv/bin/pip install platformio==6.1.19
 python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAUNCHER_READY
 ```
 
-メニューで Codex Micro を選ぶと upstream と同じ `CODEX_MICRO_STOPWATCH_READY`、Claude Buddy を選ぶと `CLAUDE_BUDDY_STOPWATCH_READY` が出る。
-その先のペアリング・ChatGPT Desktop 設定・quota companion は以下 upstream README のとおり。
-設計メモは [docs/LAUNCHER.md](docs/LAUNCHER.md)。upstream の `usb-mic` 実験ビルドは本リポジトリには含めていない。
+Selecting Codex Micro prints upstream's `CODEX_MICRO_STOPWATCH_READY`; Claude Buddy prints `CLAUDE_BUDDY_STOPWATCH_READY`; the unified mode prints both and `UNIFIED_STOPWATCH_READY`. Pairing, ChatGPT Desktop settings and the quota companion follow the upstream README below. Design notes: [docs/LAUNCHER.md](docs/LAUNCHER.md). Upstream's experimental `usb-mic` image is not included. Add `-DLAUNCHER_AUTOSTART=1|2|3` to `PLATFORMIO_BUILD_FLAGS` to skip the menu during development.
 
-## ライセンスと帰属
+The launcher also works around an `M5.begin()` freeze specific to the C152 (M5GFX misdetecting the board as an e-paper PaperMono when the touch controller is still in reset); see [docs/LAUNCHER.md](docs/LAUNCHER.md).
 
-本リポジトリ全体は [MIT License](LICENSE)。由来別の著作権表示は [NOTICE.md](NOTICE.md) を参照。
+Factory recovery: [M5Stack's official guide](https://docs.m5stack.com/en/guide/restore_factory/stopwatch).
 
-| 部分 | 由来 | ライセンス |
+## License and attribution
+
+The repository as a whole is under the [MIT License](LICENSE); per-origin copyright notices are in [NOTICE.md](NOTICE.md).
+
+| Part | Origin | License |
 | --- | --- | --- |
-| Codex Micro モード（BLE HID、ダッシュボード、電源制御、quota companion） | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) → 原型は [imliubo/codex-micro-4-core2](https://github.com/imliubo/codex-micro-4-core2) | MIT |
-| Claude Buddy の BLE ブリッジ（`src/apps/claude_buddy/BuddyBle.cpp`） | [anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) `ble_bridge.cpp` | MIT（Anthropic, PBC） |
-| ランチャー、Claude Buddy UI/プロトコル層、統合モード、起動電源修正 | 本リポジトリ | MIT |
-| Space Mono フォント | Google Fonts | SIL OFL 1.1 |
+| Codex Micro mode (BLE HID, dashboard, power handling, quota companion) | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch), itself derived from [imliubo/codex-micro-4-core2](https://github.com/imliubo/codex-micro-4-core2) | MIT |
+| Claude Buddy BLE bridge (`src/apps/claude_buddy/BuddyBle.cpp`) | [anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) `ble_bridge.cpp` | MIT (Anthropic, PBC) |
+| Mode launcher, Claude Buddy UI/protocol layer, unified mode, boot power fixes | this repository | MIT |
+| Space Mono font | Google Fonts | SIL OFL 1.1 |
 
-Codex / ChatGPT / OpenAI、Codex Micro / Work Louder、Claude / Anthropic、M5Stack / StopWatch は各権利者の商標で、互換性の説明のためだけに使用。非公式プロジェクトです。
+Codex / ChatGPT / OpenAI, Codex Micro / Work Louder, Claude / Anthropic and M5Stack / StopWatch are trademarks of their respective owners and are used only to describe compatibility. This is an unofficial community project.
 
-ホスト側ユニットテスト:
+Host-side unit tests:
 
 ```sh
 c++ -std=c++17 -Iinclude simulator/mode_launcher_test.cpp -o /tmp/mlt && /tmp/mlt
