@@ -1,6 +1,62 @@
-# M5Stack StopWatch 版 Codex Micro
+# buddy-watch — M5Stack StopWatch 多模式固件
 
-[English](README.md)
+[English](README.md) | [日本語](README.ja.md) | **简体中文**
+
+面向 **M5Stack StopWatch Dev Kit C152** 的固件，带**开机模式菜单**，上电时选择要运行的模式：
+
+| 模式 | 状态 | 来源 |
+| --- | --- | --- |
+| **Codex + Claude**（统一模式） | 可用 — 已在真机上确认两个桌面应用同时连接 — [docs/UNIFIED_MODE.md](docs/UNIFIED_MODE.md) | 同一条 BLE 链路上同时承载 HID 与 Nordic UART；右键切换视图 |
+| **Codex Micro** | 可用 | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) `e4f5103`（MIT） |
+| **Claude Buddy** | 可用 | 协议：[anthropics/claude-desktop-buddy REFERENCE.md](https://github.com/anthropics/claude-desktop-buddy/blob/main/REFERENCE.md)。BLE 桥接改编自该仓库的 `ble_bridge.cpp`（MIT），UI 为本仓库原创 |
+
+## 操作
+
+- 开机菜单：点按胶囊按钮（最上面是 **Codex + Claude** 统一模式），或按 **左键 (A) = Codex Micro / 右键 (B) = Claude Buddy**。
+- 在任意模式内 **同时长按 A+B 2.5 秒** → 重启回到菜单。
+- Codex Micro 的 BLE 名称为 **Codex Micro Watch**（从上游的 `Codex Micro` 改名，以便与真正的 Codex Micro 区分；ChatGPT 通过 VID/PID 识别设备，与名称无关）。
+- Claude Buddy 的 BLE 名称为 **Claude Watch XXXX**，使用独立的 BLE 地址。在 Claude Desktop 中配对：**Help → Troubleshooting → Enable Developer Mode → Developer → Open Hardware Buddy… → Connect**，然后输入手表上显示的 6 位配对码。收到权限请求时，**A / 左胶囊 = 批准，B / 右胶囊 = 拒绝**；点按表情可查看最近的对话记录。详见 [docs/CLAUDE_BUDDY.md](docs/CLAUDE_BUDDY.md)。
+- 统一模式：Codex 仪表盘与 Claude 表情共用屏幕。**右键 (B) 切换视图**；Claude 的权限请求到达时会自动跳转到 Claude 视图并震动、提示音。右键在本地处理，不再向 ChatGPT 发送 Command Key 4。
+- 上次选择的模式会记录在 NVS 中并在菜单里高亮（不会自动启动）。
+
+## 编译与烧录
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install platformio==6.1.19
+.venv/bin/pio run -e m5stack-stopwatch
+.venv/bin/pio run -e m5stack-stopwatch -t upload --upload-port /dev/cu.YOUR_C152_PORT
+python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAUNCHER_READY
+```
+
+选择 Codex Micro 会输出上游的 `CODEX_MICRO_STOPWATCH_READY`，Claude Buddy 输出 `CLAUDE_BUDDY_STOPWATCH_READY`，统一模式两者都输出并额外输出 `UNIFIED_STOPWATCH_READY`。配对、ChatGPT Desktop 设置和额度 companion 按下方上游 README 操作。设计说明见 [docs/LAUNCHER.md](docs/LAUNCHER.md)。上游的实验性 `usb-mic` 镜像未包含在本仓库中。开发时可在 `PLATFORMIO_BUILD_FLAGS` 中加入 `-DLAUNCHER_AUTOSTART=1|2|3` 跳过菜单。
+
+启动器还规避了 C152 特有的 `M5.begin()` 卡死问题（触摸控制器仍处于复位时 M5GFX 会把主板误识别为电子纸 PaperMono），详见 [docs/LAUNCHER.md](docs/LAUNCHER.md)。
+
+恢复出厂固件：[M5Stack 官方指南](https://docs.m5stack.com/en/guide/restore_factory/stopwatch)。
+
+## 许可证与归属
+
+整个仓库采用 [MIT License](LICENSE)；各来源的版权声明见 [NOTICE.md](NOTICE.md)。
+
+| 部分 | 来源 | 许可证 |
+| --- | --- | --- |
+| Codex Micro 模式（BLE HID、仪表盘、电源逻辑、额度 companion） | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch)，其原型为 [imliubo/codex-micro-4-core2](https://github.com/imliubo/codex-micro-4-core2) | MIT |
+| Claude Buddy 的 BLE 桥接（`src/apps/claude_buddy/BuddyBle.cpp`） | [anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) `ble_bridge.cpp` | MIT（Anthropic, PBC） |
+| 模式启动器、Claude Buddy UI/协议层、统一模式、启动电源修复 | 本仓库 | MIT |
+| Space Mono 字体 | Google Fonts | SIL OFL 1.1 |
+
+Codex / ChatGPT / OpenAI、Codex Micro / Work Louder、Claude / Anthropic、M5Stack / StopWatch 均为各自所有者的商标，仅用于说明兼容性。本项目为非官方社区项目。
+
+主机端单元测试：
+
+```sh
+c++ -std=c++17 -Iinclude simulator/mode_launcher_test.cpp -o /tmp/mlt && /tmp/mlt
+c++ -std=c++17 -Iinclude -I.pio/libdeps/m5stack-stopwatch/ArduinoJson/src simulator/buddy_state_test.cpp -o /tmp/bst && /tmp/bst
+```
+
+---
+
+# 上游 README：M5Stack StopWatch 版 Codex Micro
 
 把 **M5Stack StopWatch Dev Kit C152** 变成一个实验性的 Codex Micro 控制器和
 Codex 额度仪表盘。
@@ -272,9 +328,12 @@ LaunchAgent。仓库只提供通用模板，不包含任何用户生成的配置
 
 ## 致谢、许可证与商标
 
-本项目在 MIT License 下改编了
+本仓库 fork 自
+[`digitsisyph/codex-micro-stopwatch`](https://github.com/digitsisyph/codex-micro-stopwatch)，
+后者在 MIT License 下改编了
 [`imliubo/codex-micro-4-core2`](https://github.com/imliubo/codex-micro-4-core2)
-的部分 BLE 兼容层。感谢原作者的工作；相关 attribution 保留在 [LICENSE](LICENSE)
+的部分 BLE 兼容层。Claude Buddy 的 BLE 桥接改编自
+[`anthropics/claude-desktop-buddy`](https://github.com/anthropics/claude-desktop-buddy)（MIT，Anthropic, PBC）。感谢原作者的工作；相关 attribution 保留在 [LICENSE](LICENSE)
 和 [NOTICE.md](NOTICE.md) 中。StopWatch UI、电源逻辑、额度 companion 和可选 USB
 麦克风是本移植新增的部分。Space Mono 继续使用 `assets/fonts/OFL.txt` 中的 SIL
 Open Font License 1.1。
