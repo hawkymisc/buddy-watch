@@ -29,6 +29,19 @@ python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAU
 その先のペアリング・ChatGPT Desktop 設定・quota companion は以下 upstream README のとおり。
 設計メモは [docs/LAUNCHER.md](docs/LAUNCHER.md)。upstream の `usb-mic` 実験ビルドは本リポジトリには含めていない。
 
+## ライセンスと帰属
+
+本リポジトリ全体は [MIT License](LICENSE)。由来別の著作権表示は [NOTICE.md](NOTICE.md) を参照。
+
+| 部分 | 由来 | ライセンス |
+| --- | --- | --- |
+| Codex Micro モード（BLE HID、ダッシュボード、電源制御、quota companion） | [digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch) → 原型は [imliubo/codex-micro-4-core2](https://github.com/imliubo/codex-micro-4-core2) | MIT |
+| Claude Buddy の BLE ブリッジ（`src/apps/claude_buddy/BuddyBle.cpp`） | [anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) `ble_bridge.cpp` | MIT（Anthropic, PBC） |
+| ランチャー、Claude Buddy UI/プロトコル層、統合モード、起動電源修正 | 本リポジトリ | MIT |
+| Space Mono フォント | Google Fonts | SIL OFL 1.1 |
+
+Codex / ChatGPT / OpenAI、Codex Micro / Work Louder、Claude / Anthropic、M5Stack / StopWatch は各権利者の商標で、互換性の説明のためだけに使用。非公式プロジェクトです。
+
 ホスト側ユニットテスト:
 
 ```sh
@@ -354,9 +367,13 @@ button sends `ACT09`; it is not `ACT11` in this port.
 
 ## Acknowledgements, license, and trademarks
 
-This project adapts portions of the BLE compatibility layer from
+This project is a fork of
+[`digitsisyph/codex-micro-stopwatch`](https://github.com/digitsisyph/codex-micro-stopwatch),
+which adapts portions of the BLE compatibility layer from
 [`imliubo/codex-micro-4-core2`](https://github.com/imliubo/codex-micro-4-core2)
-under the MIT License. We thank its author and preserve the applicable
+under the MIT License. The Claude Buddy BLE bridge is adapted from
+[`anthropics/claude-desktop-buddy`](https://github.com/anthropics/claude-desktop-buddy)
+(MIT, Anthropic, PBC). We thank its author and preserve the applicable
 attribution in [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). The StopWatch UI,
 power behavior, quota companion, and optional USB microphone are this port's
 own additions. Space Mono remains under the SIL Open Font License 1.1 in

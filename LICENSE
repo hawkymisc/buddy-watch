@@ -2,6 +2,9 @@ MIT License
 
 Copyright (c) 2026 imliubo
 Copyright (c) 2026 codex-micro-4-stopwatch contributors
+Copyright 2026 Anthropic, PBC. (src/apps/claude_buddy/BuddyBle.cpp,
+    include/apps/BuddyBle.h — adapted from anthropics/claude-desktop-buddy)
+Copyright (c) 2026 buddy-watch contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

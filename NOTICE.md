@@ -4,7 +4,11 @@
 
 Copyright (c) 2026 imliubo.
 
-StopWatch port changes copyright (c) 2026 codex-micro-4-stopwatch contributors.
+StopWatch port changes copyright (c) 2026 codex-micro-4-stopwatch contributors
+([digitsisyph/codex-micro-stopwatch](https://github.com/digitsisyph/codex-micro-stopwatch)).
+
+Mode launcher, Claude Buddy mode, unified mode, and boot-power fixes copyright
+(c) 2026 buddy-watch contributors.
 
 Unless a file states otherwise, the original source code and documentation in
 this repository are licensed under the [MIT License](LICENSE).
@@ -19,11 +23,25 @@ is distributed under the SIL Open Font License 1.1. The source font, full
 license text, and generated embedded font data are under `assets/fonts/` and
 `include/SpaceMonoVlw.h`.
 
+## Third-party dependencies (not vendored)
+
+Fetched by PlatformIO at build time; each keeps its own license:
+
+| Dependency | License |
+| --- | --- |
+| M5Unified, M5GFX, M5PM1, M5IOE1 (m5stack) | MIT |
+| ArduinoJson (bblanchon) | MIT |
+| arduino-esp32 core incl. ESP32 BLE Arduino (Espressif) | LGPL-2.1 (core) / Apache-2.0 (BLE library) |
+| platform-espressif32 toolchain | Apache-2.0 |
+
+`scripts/patch_m5gfx_*.py` modify the MIT-licensed M5GFX sources in the local
+build cache only; the modified copies are not redistributed.
+
 ## Claude Buddy mode
 
 `src/apps/claude_buddy/BuddyBle.cpp` and `include/apps/BuddyBle.h` are adapted
 from `ble_bridge.cpp` in [anthropics/claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy)
-(MIT License, Copyright (c) 2026 Anthropic). The rest of the Claude Buddy mode
+(MIT License, Copyright 2026 Anthropic, PBC.). The rest of the Claude Buddy mode
 is original to this repository. Claude and Anthropic are trademarks of
 Anthropic, PBC; the Hardware Buddy BLE API is a developer-mode feature and not
 an officially supported product.

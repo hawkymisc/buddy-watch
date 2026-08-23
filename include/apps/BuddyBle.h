@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Anthropic (claude-desktop-buddy ble_bridge)
-// StopWatch port changes copyright (c) 2026 m5stopwatch contributors
+// Copyright 2026 Anthropic, PBC. (adapted from anthropics/claude-desktop-buddy ble_bridge.cpp)
+// StopWatch port changes copyright (c) 2026 buddy-watch contributors
 #pragma once
 
 #include <cstddef>

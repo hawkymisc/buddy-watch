@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Patch M5GFX autodetect so a failed StopWatch probe never falls into a full
 board scan.
 
