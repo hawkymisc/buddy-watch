@@ -30,7 +30,7 @@ python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAU
 
 メニューで Codex Micro を選ぶと upstream と同じ `CODEX_MICRO_STOPWATCH_READY`、Claude Buddy を選ぶと `CLAUDE_BUDDY_STOPWATCH_READY` が出る。
 その先のペアリング・ChatGPT Desktop 設定・quota companion は以下 upstream README のとおり。
-設計メモは [docs/LAUNCHER.md](docs/LAUNCHER.md)。upstream の `usb-mic` 実験ビルドは本リポジトリには含めていない。開発時は `PLATFORMIO_BUILD_FLAGS` に `-DLAUNCHER_AUTOSTART=1|2|3` を付けるとメニューを省略できる。
+設計メモは [docs/LAUNCHER.md](docs/LAUNCHER.md)。本ランチャーの `usb-mic` 実験ビルド（全モードで USB Audio マイク化）は [usb-mic/](usb-mic/) にある。詳細は [docs/USB_MIC.md](docs/USB_MIC.md)。開発時は `PLATFORMIO_BUILD_FLAGS` に `-DLAUNCHER_AUTOSTART=1|2|3` を付けるとメニューを省略できる。
 
 ランチャーは C152 固有の `M5.begin()` フリーズ（タッチコントローラがリセット中だと M5GFX が e-paper の PaperMono と誤判定する）の回避も担う。詳細は [docs/LAUNCHER.md](docs/LAUNCHER.md)。
 

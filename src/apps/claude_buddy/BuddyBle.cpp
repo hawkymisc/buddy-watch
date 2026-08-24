@@ -48,15 +48,27 @@ void rxPush(const uint8_t* p, size_t n) {
 
 class RxCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* c) override {
-    std::string v = c->getValue();
-    if (!v.empty()) rxPush(reinterpret_cast<const uint8_t*>(v.data()), v.size());
+    // Arduino core 2.x returns std::string, 3.x returns String; both expose
+    // c_str()/length().
+    const auto v = c->getValue();
+    if (v.length() > 0) {
+      rxPush(reinterpret_cast<const uint8_t*>(v.c_str()), v.length());
+    }
   }
 };
 
 class ServerCallbacks : public BLEServerCallbacks {
-  void onConnect(BLEServer*) override {
+  void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* param) override {
     isConnected = true;
     Serial.println("BUDDY ble connected");
+    // Start MITM link encryption ourselves: Arduino core 3.x removed
+    // BLEDevice::setEncryptionLevel(), which used to make BLEServer do this.
+    // Failure is fail-closed (characteristics stay encrypted-only), but log it.
+    const esp_err_t err =
+        esp_ble_set_encryption(param->connect.remote_bda, ESP_BLE_SEC_ENCRYPT_MITM);
+    if (err != ESP_OK) {
+      Serial.printf("BUDDY ble set_encryption err=%d\n", static_cast<int>(err));
+    }
   }
   void onDisconnect(BLEServer*) override {
     isConnected = false;
@@ -129,7 +141,6 @@ void noteMtu(uint16_t value) {
 void begin(const char* deviceName) {
   BLEDevice::init(deviceName);
   BLEDevice::setMTU(517);
-  BLEDevice::setEncryptionLevel(ESP_BLE_SEC_ENCRYPT_MITM);
   BLEDevice::setSecurityCallbacks(new SecCallbacks());
 
   server = BLEDevice::createServer();

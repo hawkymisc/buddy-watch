@@ -12,6 +12,7 @@
 #include <cmath>
 
 #include "BuddyState.h"
+#include "UsbMic.h"
 #include "apps/BuddyBle.h"
 #include "apps/BuddyCore.h"
 
@@ -71,7 +72,13 @@ void updateHaptic() {
   hapticActive = false;
 }
 
+#if defined(CODEX_STOPWATCH_USB_MIC)
+// The USB microphone pipeline owns the ES8311; a raw Speaker tone would fight
+// it for the codec. Its chime API plays only while the host is not streaming.
+void chime(uint16_t, uint32_t) { stopwatch_usb_mic::requestCompletionChime(); }
+#else
 void chime(uint16_t freq, uint32_t ms) { M5.Speaker.tone(freq, ms); }
+#endif
 
 bool noteActivity() {
   lastActivityMs = millis();
@@ -426,6 +433,11 @@ void setupEmbedded() {
 void setup() {
   Serial.println("Claude Buddy StopWatch boot");
   setupCommon();
+#if defined(CODEX_STOPWATCH_USB_MIC)
+  if (!stopwatch_usb_mic::begin()) {
+    Serial.println("USB_MIC_FAILED");
+  }
+#endif
   buddy_core::begin();
   // Both modes run on the same chip, so by default they would share one BLE
   // address. macOS caches the GAP name and bond per address, and the Claude

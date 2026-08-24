@@ -18,7 +18,7 @@ companion/dist/
 companion/launchd/*.plist
 !companion/launchd/*.plist.example
 
-# Deferred microphone/audio research is intentionally outside the public MVP.
+# usb-mic/ build outputs and still-deferred audio research artifacts.
 diagnostics/
 mac-audio-bridge/
 usb-mic-prototype/

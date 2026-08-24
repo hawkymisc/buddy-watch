@@ -251,8 +251,8 @@ void setup() {
   auto config = M5.config();
   config.clear_display = true;
 #if defined(CODEX_STOPWATCH_USB_MIC)
-  // Parity with upstream: the optional USB-mic image uses the internal mic
-  // and disables the speaker. Not built by this repository today.
+  // The optional usb-mic/ image uses the internal mic and disables the
+  // speaker; the UAC pipeline owns the ES8311 (see docs/USB_MIC.md).
   config.internal_spk = false;
   config.internal_mic = true;
 #endif
