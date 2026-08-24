@@ -28,7 +28,7 @@ python3 -m venv .venv && .venv/bin/pip install platformio==6.1.19
 python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAUNCHER_READY
 ```
 
-选择 Codex Micro 会输出上游的 `CODEX_MICRO_STOPWATCH_READY`，Claude Buddy 输出 `CLAUDE_BUDDY_STOPWATCH_READY`，统一模式两者都输出并额外输出 `UNIFIED_STOPWATCH_READY`。配对、ChatGPT Desktop 设置和额度 companion 按下方上游 README 操作。设计说明见 [docs/LAUNCHER.md](docs/LAUNCHER.md)。上游的实验性 `usb-mic` 镜像未包含在本仓库中。开发时可在 `PLATFORMIO_BUILD_FLAGS` 中加入 `-DLAUNCHER_AUTOSTART=1|2|3` 跳过菜单。
+选择 Codex Micro 会输出上游的 `CODEX_MICRO_STOPWATCH_READY`，Claude Buddy 输出 `CLAUDE_BUDDY_STOPWATCH_READY`，统一模式两者都输出并额外输出 `UNIFIED_STOPWATCH_READY`。配对、ChatGPT Desktop 设置和额度 companion 按下方上游 README 操作。设计说明见 [docs/LAUNCHER.md](docs/LAUNCHER.md)。本启动器固件的实验性 `usb-mic` 镜像（所有模式下的 USB Audio 麦克风）位于 [usb-mic/](usb-mic/)，详见 [docs/USB_MIC.md](docs/USB_MIC.md)。开发时可在 `PLATFORMIO_BUILD_FLAGS` 中加入 `-DLAUNCHER_AUTOSTART=1|2|3` 跳过菜单。
 
 启动器还规避了 C152 特有的 `M5.begin()` 卡死问题（触摸控制器仍处于复位时 M5GFX 会把主板误识别为电子纸 PaperMono），详见 [docs/LAUNCHER.md](docs/LAUNCHER.md)。
 

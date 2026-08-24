@@ -28,7 +28,7 @@ python3 -m venv .venv && .venv/bin/pip install platformio==6.1.19
 python3 scripts/serial_probe.py /dev/cu.YOUR_C152_PORT --seconds 15 --expect LAUNCHER_READY
 ```
 
-Selecting Codex Micro prints upstream's `CODEX_MICRO_STOPWATCH_READY`; Claude Buddy prints `CLAUDE_BUDDY_STOPWATCH_READY`; the unified mode prints both and `UNIFIED_STOPWATCH_READY`. Pairing, ChatGPT Desktop settings and the quota companion follow the upstream README below. Design notes: [docs/LAUNCHER.md](docs/LAUNCHER.md). Upstream's experimental `usb-mic` image is not included. Add `-DLAUNCHER_AUTOSTART=1|2|3` to `PLATFORMIO_BUILD_FLAGS` to skip the menu during development.
+Selecting Codex Micro prints upstream's `CODEX_MICRO_STOPWATCH_READY`; Claude Buddy prints `CLAUDE_BUDDY_STOPWATCH_READY`; the unified mode prints both and `UNIFIED_STOPWATCH_READY`. Pairing, ChatGPT Desktop settings and the quota companion follow the upstream README below. Design notes: [docs/LAUNCHER.md](docs/LAUNCHER.md). An experimental `usb-mic` image of this launcher firmware (USB Audio microphone in all modes) lives in [usb-mic/](usb-mic/); see [docs/USB_MIC.md](docs/USB_MIC.md). Add `-DLAUNCHER_AUTOSTART=1|2|3` to `PLATFORMIO_BUILD_FLAGS` to skip the menu during development.
 
 The launcher also works around an `M5.begin()` freeze specific to the C152 (M5GFX misdetecting the board as an e-paper PaperMono when the touch controller is still in reset); see [docs/LAUNCHER.md](docs/LAUNCHER.md).
 
